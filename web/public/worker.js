@@ -12,14 +12,15 @@ importScripts(PYODIDE + "pyodide.js", ORT + "ort.wasm.min.js");
 
 let pyodide, phonemize, session, config;
 const EXTRA_VOICES = {
-  2: { path: "assets/af_heart/model.onnx", label: "Loading AF_HEART", voiceIndex: 0 },
+  2: { path: "assets/af_heart/model.onnx", label: "Loading AF_HEART", startLabel: "Starting AF_HEART", voiceIndex: 0 },
+  3: { path: "assets/am_fenrir/model.onnx", label: "Loading AM_FENRIR", startLabel: "Starting AM_FENRIR", voiceIndex: 0 },
 };
 const extraSessions = new Map();
 
 const status = (text, progress) => postMessage({ type: "status", text, progress });
 
 // Bump when the files under assets/ change, so browsers fetch them again.
-const VERSION = "3";
+const VERSION = "4";
 
 // Downloaded files are kept in the browser's cache storage: a second visit starts without the network.
 async function download(url, label) {
@@ -144,7 +145,7 @@ async function sessionFor(voice) {
   if (!extra) return { active: session, voiceIndex: voice };
   if (!extraSessions.has(voice)) {
     const bytes = await download(extra.path, extra.label);
-    status("Starting AF_HEART");
+    status(extra.startLabel || "Starting the model");
     extraSessions.set(voice, await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }));
   }
   return { active: extraSessions.get(voice), voiceIndex: extra.voiceIndex };
@@ -214,7 +215,7 @@ onmessage = async ({ data }) => {
     if (data.type === "load") {
       await Promise.all([loadPhonemizer(), loadModel()]);
       const baseVoices = config.voices || (config.model && config.model.speakers) || ["F2", "M2"];
-      postMessage({ type: "ready", voices: [...baseVoices, "AF_HEART"], sampleRate: config.sample_rate });
+      postMessage({ type: "ready", voices: [...baseVoices, "AF_HEART", "AM_FENRIR"], sampleRate: config.sample_rate });
     } else if (data.type === "speak") {
       await speak(data);
     }

@@ -10,7 +10,7 @@
 </style>
 
 <h1>tiny-voca in plain JavaScript</h1>
-<p>Original <strong>F2</strong> and <strong>M2</strong> voices plus the added <strong>AF_HEART</strong> voice, running locally in plain JavaScript with zero libraries.</p>
+<p>Original <strong>F2</strong> and <strong>M2</strong> voices plus the added <strong>AF_HEART</strong> and <strong>AM_FENRIR</strong> voices, running locally in plain JavaScript with zero libraries.</p>
 <p>
   <textarea id="typing" rows="4" cols="50">The weather is nice today, and I feel very relaxed.</textarea>
 </p>
@@ -29,7 +29,10 @@ const { fromGGUF } = await import("./dizione/engine.js");
 const { utterancesOf, limited, wav } = await import("./text.js");
 const customFile = query.get("file");
 const baseUrl = customFile || "./tiny-voca.gguf";
-const EXTRA_VOICES = customFile ? {} : { AF_HEART: "./tiny-voca-af-heart.gguf" };
+const EXTRA_VOICES = customFile ? {} : {
+  AF_HEART: "./tiny-voca-af-heart.gguf",
+  AM_FENRIR: "./tiny-voca-am-fenrir.gguf",
+};
 const $ = (id) => document.getElementById(id);
 const typing = $("typing");
 const log = (text) => { $("log").textContent = text; };

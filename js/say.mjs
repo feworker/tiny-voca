@@ -13,15 +13,17 @@ for (let args = process.argv.slice(2); args.length; ) {
 }
 const text = words.join(" ");
 if (!text) {
-  console.log('node say.mjs "Hello! This is tiny voca." [--voice F2|M2|AF_HEART] [--output tiny-voca.wav] [--file tiny-voca.gguf]');
+  console.log('node say.mjs "Hello! This is tiny voca." [--voice F2|M2|AF_HEART|AM_FENRIR] [--output tiny-voca.wav] [--file tiny-voca.gguf]');
   process.exit(1);
 }
 
-const afHeart = fileURLToPath(new URL("tiny-voca-af-heart.gguf", import.meta.url));
+const EXTRA_GGUF = {
+  AF_HEART: fileURLToPath(new URL("tiny-voca-af-heart.gguf", import.meta.url)),
+  AM_FENRIR: fileURLToPath(new URL("tiny-voca-am-fenrir.gguf", import.meta.url)),
+};
 const baseLocal = fileURLToPath(new URL("tiny-voca.gguf", import.meta.url));
-const defaultFile = options.voice === "AF_HEART"
-  ? afHeart
-  : (existsSync(baseLocal) ? baseLocal : "https://huggingface.co/n4ze3m/tiny-voca/resolve/main/gguf/tiny-voca-js.gguf");
+const defaultFile = EXTRA_GGUF[options.voice]
+  || (existsSync(baseLocal) ? baseLocal : "https://huggingface.co/n4ze3m/tiny-voca/resolve/main/gguf/tiny-voca-js.gguf");
 const source = options.file || defaultFile;
 const started = performance.now();
 const buffer = /^https?:/.test(source) ? await (await fetch(source)).arrayBuffer() : new Uint8Array(readFileSync(source)).buffer;

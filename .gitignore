@@ -6,9 +6,9 @@ __pycache__/
 data/
 runs/
 *.pt
-!weights/af_heart/*.pt
+!weights/*/*.pt
 *.onnx
-!weights/af_heart/*.onnx
+!weights/*/*.onnx
 *.wav
 !samples/*.wav
 *.flac

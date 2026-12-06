@@ -452,10 +452,11 @@ class PageTests(Times):
         cls.facts = node(PAGE, str(PUBLIC / "player.js"), str(PUBLIC / "index.html"))
 
     def test_the_page_opens_with_the_m2_voice(self):
-        # F2 and M2 remain untouched with M2 chosen by default, and AF_HEART is added as the 3rd voice.
+        # F2 and M2 remain untouched with M2 chosen by default, with AF_HEART and AM_FENRIR added.
         self.assertEqual(self.facts["voices"], [{"value": "0", "name": "F2", "checked": False},
                                                 {"value": "1", "name": "M2", "checked": True},
-                                                {"value": "2", "name": "AF_HEART", "checked": False}])
+                                                {"value": "2", "name": "AF_HEART", "checked": False},
+                                                {"value": "3", "name": "AM_FENRIR", "checked": False}])
         self.assertEqual(Config().speakers, ("F2", "M2"))
         self.assertEqual(self.facts["messages"]["asked"]["voice"], 1)    # what an untouched page asks the worker for
 

@@ -13,22 +13,22 @@ reads one GGUF file of 8 MB, turns text into phonemes and makes sound.
 - `pack.mjs`: makes the one file the page reads, `tiny-voca.gguf`.
 - `test/`: the checks against PyTorch and against Python dizione.
 
-## Try it (`F2`, `M2`, and `AF_HEART` bundled)
+## Try it (`F2`, `M2`, `AF_HEART`, and `AM_FENRIR` bundled)
 
 ```bash
 cd js
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000. Both [`tiny-voca.gguf`](tiny-voca.gguf) (original `F2` & `M2`, 7.6 MB) and [`tiny-voca-af-heart.gguf`](tiny-voca-af-heart.gguf) (added `AF_HEART`, 7.6 MB) are bundled in this repository so all three voices work offline with zero external downloads.
+Open http://localhost:8000. All three GGUF bundles — [`tiny-voca.gguf`](tiny-voca.gguf) (original `F2` & `M2`, 7.6 MB), [`tiny-voca-af-heart.gguf`](tiny-voca-af-heart.gguf) (added `AF_HEART`, 7.6 MB), and [`tiny-voca-am-fenrir.gguf`](tiny-voca-am-fenrir.gguf) (added `AM_FENRIR`, 7.6 MB) — are bundled in this repository so all four voices work offline with zero external downloads.
 
 To re-export a GGUF from a PyTorch inference checkpoint:
 
 ```bash
 python scripts/export_gguf.py \
-  --checkpoint weights/af_heart/inference.pt \
+  --checkpoint weights/am_fenrir/inference.pt \
   --phonemizer weights/phonemizer \
-  --output js/tiny-voca-af-heart.gguf
+  --output js/tiny-voca-am-fenrir.gguf
 ```
 
 Open the page with `?file=your-model.gguf` to test any single custom GGUF.
@@ -39,11 +39,13 @@ Open the page with `?file=your-model.gguf` to test any single custom GGUF.
 node js/say.mjs "Hello! This is tiny voca." --voice M2 --output hello_m2.wav
 node js/say.mjs "Hello! This is tiny voca." --voice F2 --output hello_f2.wav
 node js/say.mjs "Hello! This is AF_HEART." --voice AF_HEART --output hello_af_heart.wav
+node js/say.mjs "Hello! This is AM_FENRIR." --voice AM_FENRIR --output hello_am_fenrir.wav
 ```
 
 No browser and no packages to install. `--voice` defaults to `M2`, automatically
-routing `F2`/`M2` to `js/tiny-voca.gguf` and `AF_HEART` to
-`js/tiny-voca-af-heart.gguf` (`--file` overrides the GGUF path). Node and Bun
+routing `F2`/`M2` to `js/tiny-voca.gguf`, `AF_HEART` to
+`js/tiny-voca-af-heart.gguf`, and `AM_FENRIR` to
+`js/tiny-voca-am-fenrir.gguf` (`--file` overrides the GGUF path). Node and Bun
 write the same WAV, byte for byte.
 
 Speed on an Apple M5, one thread, over the 20 test utterances (79 s of audio):

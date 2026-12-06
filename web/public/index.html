@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tiny-voca</title>
-<meta name="description" content="tiny-voca is a 4.5M-parameter English text-to-speech model with F2, M2, and the added AF_HEART voice. Runs entirely in your browser.">
+<meta name="description" content="tiny-voca is a 4.5M-parameter English text-to-speech model with F2, M2, and the added AF_HEART and AM_FENRIR voices. Runs entirely in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171512'/%3E%3Cpath d='M8 13v6M12 9v14M16 12v8M20 7v18M24 13v6' stroke='%23f4efe6' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -75,7 +75,7 @@
 <main>
   <header>
     <h1>tiny-voca</h1>
-    <p>A <strong>4.5M-parameter</strong> English text-to-speech model with the original <strong>F2</strong> and <strong>M2</strong> voices plus the added <strong>AF_HEART</strong> voice.
+    <p>A <strong>4.5M-parameter</strong> English text-to-speech model with the original <strong>F2</strong> and <strong>M2</strong> voices plus the added <strong>AF_HEART</strong> and <strong>AM_FENRIR</strong> voices.
        This page runs it in your browser: nothing you type leaves your device.</p>
   </header>
 
@@ -87,6 +87,7 @@
         <label><input type="radio" name="voice" value="0"><span>F2</span></label>
         <label><input type="radio" name="voice" value="1" checked><span>M2</span></label>
         <label><input type="radio" name="voice" value="2"><span>AF_HEART</span></label>
+        <label><input type="radio" name="voice" value="3"><span>AM_FENRIR</span></label>
       </div>
       <label class="speed">Speed <input id="speed" type="range" min="0.7" max="1.4" step="0.05" value="1"><output id="speed-value">1.00</output></label>
       <button id="speak" disabled>Speak</button>
@@ -111,8 +112,8 @@
     <div><b>4,537,291</b><span>parameters, waveform generator included</span></div>
     <div><b>21 MB</b><span>model file (ONNX, float32)</span></div>
     <div><b>24 kHz</b><span>mono output</span></div>
-    <div><b>3 voices</b><span>F2, M2 (original) + AF_HEART (added)</span></div>
-    <div><b>+4.7 hours</b><span>clean Kokoro-82M data for AF_HEART</span></div>
+    <div><b>4 voices</b><span>F2, M2 (original) + AF_HEART, AM_FENRIR (added)</span></div>
+    <div><b>+10.3 hours</b><span>clean Kokoro-82M data (AF_HEART + AM_FENRIR)</span></div>
     <div><b>Apache-2.0</b><span>code and weights</span></div>
   </section>
 
