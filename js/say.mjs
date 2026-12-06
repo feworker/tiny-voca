@@ -4,7 +4,7 @@ import { readGGUF, TinyVoca } from "./tiny-voca.js";
 import { fromGGUF } from "./dizione/engine.js";
 import { utterancesOf, limited, wav } from "./text.js";
 
-const options = { voice: "", output: "tiny-voca.wav", file: "" };
+const options = { voice: "M2", output: "tiny-voca.wav", file: "" };
 const words = [];
 for (let args = process.argv.slice(2); args.length; ) {
   const arg = args.shift();
@@ -13,13 +13,16 @@ for (let args = process.argv.slice(2); args.length; ) {
 }
 const text = words.join(" ");
 if (!text) {
-  console.log('node say.mjs "Hello! This is tiny voca." [--voice AF_HEART] [--output tiny-voca.wav] [--file tiny-voca-af-heart.gguf]');
+  console.log('node say.mjs "Hello! This is tiny voca." [--voice F2|M2|AF_HEART] [--output tiny-voca.wav] [--file tiny-voca.gguf]');
   process.exit(1);
 }
 
 const afHeart = fileURLToPath(new URL("tiny-voca-af-heart.gguf", import.meta.url));
-const local = fileURLToPath(new URL("tiny-voca.gguf", import.meta.url));
-const source = options.file || (existsSync(afHeart) ? afHeart : (existsSync(local) ? local : "https://huggingface.co/n4ze3m/tiny-voca/resolve/main/gguf/tiny-voca-js.gguf"));
+const baseLocal = fileURLToPath(new URL("tiny-voca.gguf", import.meta.url));
+const defaultFile = options.voice === "AF_HEART"
+  ? afHeart
+  : (existsSync(baseLocal) ? baseLocal : "https://huggingface.co/n4ze3m/tiny-voca/resolve/main/gguf/tiny-voca-js.gguf");
+const source = options.file || defaultFile;
 const started = performance.now();
 const buffer = /^https?:/.test(source) ? await (await fetch(source)).arrayBuffer() : new Uint8Array(readFileSync(source)).buffer;
 const fetched = performance.now();
@@ -28,7 +31,7 @@ const voca = new TinyVoca(file);
 const phonemizer = await fromGGUF(file);
 const ready = performance.now();
 
-const voice = options.voice || voca.voices[0];
+const voice = voca.voices.includes(options.voice) ? options.voice : voca.voices[0];
 const chunks = utterancesOf(text, phonemizer, voca.config.max_tokens - 12)
   .map(({ ids, stress }, seed) => voca.synthesize(ids, stress, { voice, seed }).audio);
 const whole = new Float32Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));

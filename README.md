@@ -1,31 +1,42 @@
-# tiny-voca · AF_HEART
+# tiny-voca (+ AF_HEART)
 
-A fork of [`n4ze3m/tiny-voca`](https://github.com/n4ze3m/tiny-voca) integrating a locally fine-tuned **`AF_HEART`** American English voice (4.5M parameters, 24 kHz) across **PyTorch**, **ONNX Runtime**, **Plain JavaScript (GGUF)**, and the **Browser Web Demo**.
+A fork of [`n4ze3m/tiny-voca`](https://github.com/n4ze3m/tiny-voca) that preserves the original **`F2`** and **`M2`** voices untouched and **adds a third voice, `AF_HEART`** (4.5M parameters, 24 kHz) across **PyTorch**, **ONNX Runtime**, **Plain JavaScript (GGUF)**, and the **Browser Web Demo**.
 
-## Highlights
+## Voices
 
-- **New Voice — `AF_HEART`**: American English female voice distilled from Apache-2.0 [`hexgrad/Kokoro-82M`](https://huggingface.co/hexgrad/Kokoro-82M) (`af_heart`, 4.66 hours of clean 24 kHz synthetic speech) and fine-tuned from official `tiny-voca` weights for 12,000 steps on Apple M5 Pro (~2.5 hours, $0 cloud cost).
-- **Small & Fast**: 4,537,291 parameters (waveform generator included), **-116 dB** silence floor, **265x real-time** on 4 CPU threads via optimized ONNX (`23.8 ms` for 6.3 s of audio), and **~13.5x real-time** in zero-dependency plain JavaScript.
+| Voice | Description | Source / Weights |
+| --- | --- | --- |
+| **`F2`** (original) | American English female | Official `n4ze3m/tiny-voca` (bundled in [`js/tiny-voca.gguf`](js/tiny-voca.gguf)) |
+| **`M2`** (original, default) | American English male | Official `n4ze3m/tiny-voca` (bundled in [`js/tiny-voca.gguf`](js/tiny-voca.gguf)) |
+| **`AF_HEART`** (added) | American English female (warm, natural) | Fine-tuned locally from `tiny-voca` on Apache-2.0 [`Kokoro-82M`](https://huggingface.co/hexgrad/Kokoro-82M) `af_heart` ([PyTorch](weights/af_heart/inference.pt) · [ONNX](weights/af_heart/model.onnx) · [GGUF](js/tiny-voca-af-heart.gguf)) |
+
+## What's Added in This Fork
+
 - **Bundled Ready-to-Run Artifacts**:
-  - PyTorch inference checkpoint: [`weights/af_heart/inference.pt`](weights/af_heart/inference.pt) (17 MB)
-  - Optimized ONNX graph + metadata: [`weights/af_heart/model.onnx`](weights/af_heart/model.onnx) (21.4 MB) & [`weights/af_heart/model.json`](weights/af_heart/model.json)
-  - Plain-JS self-contained GGUF (Q8_0 weights + full phonemizer): [`js/tiny-voca-af-heart.gguf`](js/tiny-voca-af-heart.gguf) (7.6 MB)
+  - Plain-JS self-contained GGUFs (Q8_0 weights + full `dizione` phonemizer):
+    - [`js/tiny-voca.gguf`](js/tiny-voca.gguf) (7.6 MB — original `F2` & `M2`)
+    - [`js/tiny-voca-af-heart.gguf`](js/tiny-voca-af-heart.gguf) (7.6 MB — added `AF_HEART`)
+  - `AF_HEART` PyTorch checkpoint: [`weights/af_heart/inference.pt`](weights/af_heart/inference.pt) (17 MB)
+  - `AF_HEART` optimized ONNX graph + metadata: [`weights/af_heart/model.onnx`](weights/af_heart/model.onnx) (21.4 MB, **265x real-time** on 4 CPU threads: 23.8 ms for 6.3 s of audio) & [`weights/af_heart/model.json`](weights/af_heart/model.json)
   - Bundled `dizione` English phonemizer dictionary & G2P: [`weights/phonemizer/`](weights/phonemizer/) (5.2 MB)
-  - Sample WAVs: [`samples/af_heart_sample.wav`](samples/af_heart_sample.wav) · [`samples/af_heart_long.wav`](samples/af_heart_long.wav)
+  - `AF_HEART` sample WAVs: [`samples/af_heart_sample.wav`](samples/af_heart_sample.wav) · [`samples/af_heart_long.wav`](samples/af_heart_long.wav)
+- **Demo Integration (All 3 Voices)**:
+  - `js/index.html` & `js/say.mjs`: keeps `F2` and `M2` (default) and adds `AF_HEART`, all offline-ready via the two bundled GGUFs.
+  - `web/public/index.html` & `web/public/worker.js`: keeps `F2` and `M2` (default) and adds `AF_HEART` as the 3rd radio option (lazy-loads `assets/af_heart/model.onnx` on demand).
 - **Apple Silicon MPS & Fine-Tuning Support**:
   - `src/tiny_voca/model.py`: offloads float64 `pulse_train` phase accumulation on MPS (`cos=1.000000` parity vs CPU).
   - `src/tiny_voca/train.py`: adds `--init-model` and `--init-voice-index` to fine-tune directly from exported inference checkpoints into new speaker layouts.
   - `src/tiny_voca/infer.py`: supports arbitrary speaker names defined in checkpoint configs instead of hardcoding `F2`/`M2`.
   - `src/tiny_voca/annotate.py`: allows 2-split (`train`, `validation`) annotation runs to complete cleanly.
-  - `scripts/export_gguf.py`: exports any fine-tuned inference checkpoint + `dizione` phonemizer into a single ~7.6 MB GGUF for the plain-JS runtime.
+  - `scripts/export_gguf.py`: exports any inference checkpoint + `dizione` phonemizer into a single ~7.6 MB GGUF for the plain-JS runtime.
 
 ---
 
 ## Try the Demos
 
-### 1. Instant Plain-JavaScript Browser Demo (Zero Dependencies, `AF_HEART` Bundled)
+### 1. Instant Plain-JavaScript Browser Demo (`F2`, `M2`, `AF_HEART` Bundled)
 
-No build step, no npm install, no Python runtime, no external downloads — `js/index.html` loads [`js/tiny-voca-af-heart.gguf`](js/tiny-voca-af-heart.gguf) directly:
+No build step, no npm install, no Python runtime, no external downloads:
 
 ```bash
 git clone https://github.com/feworker/tiny-voca.git
@@ -33,19 +44,21 @@ cd tiny-voca/js
 python3 -m http.server 8000
 ```
 
-Open **http://localhost:8000**, select **`AF_HEART`** (pre-selected), and click **Play**.
+Open **http://localhost:8000** — pick **`F2`**, **`M2`** (default), or **`AF_HEART`**, and click **Play**.
 
-Or run directly from the command line with Node or Bun:
+Or run from the command line with Node or Bun:
 
 ```bash
-node js/say.mjs "Hello! This is AF_HEART running in plain JavaScript." --voice AF_HEART --output hello.wav
+node js/say.mjs "Hello! This is M2." --voice M2 --output hello_m2.wav
+node js/say.mjs "Hello! This is F2." --voice F2 --output hello_f2.wav
+node js/say.mjs "Hello! This is AF_HEART." --voice AF_HEART --output hello_af_heart.wav
 ```
 
 See [js/README.md](js/README.md) for details.
 
 ### 2. ONNX Runtime Web Demo (`web/`)
 
-The browser demo in [`web/`](web/) is preconfigured for **`AF_HEART`** and uses the local bundled ONNX weights and phonemizer (no Hugging Face download required):
+Serves original **`F2`** and **`M2`** alongside the added **`AF_HEART`** voice:
 
 ```bash
 pip install -e ".[own]"
@@ -64,17 +77,26 @@ pip install -e ".[own]"
 export TINY_VOCA_FRONTEND=own
 export DIZIONE_DATA="$PWD/weights/phonemizer"
 
+# Added AF_HEART voice (bundled in-repo)
 python -m tiny_voca.infer \
   --checkpoint weights/af_heart/inference.pt \
   --voice AF_HEART \
   --text "Hello! This is a clean twenty four kilohertz voice sample generated locally." \
   --output hello_af_heart.wav
+
+# Original F2 / M2 voices (after downloading official weights/tiny-voca.pt)
+hf download n4ze3m/tiny-voca tiny-voca.pt --local-dir weights
+python -m tiny_voca.infer \
+  --checkpoint weights/tiny-voca.pt \
+  --voice M2 \
+  --text "Hello! This is tiny voca." \
+  --output hello_m2.wav
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--text-file` | | Read the text from a file instead of `--text` |
-| `--voice` | First voice in checkpoint (`AF_HEART`) | Any speaker name in the checkpoint config |
+| `--voice` | First voice in checkpoint | `F2`, `M2`, `AF_HEART`, or any custom checkpoint voice |
 | `--speed` | `1.0` | Speaking rate |
 | `--pitch-shift` | `0` | Raise or lower pitch in log-F0 (`0.058` ≈ 1 semitone) |
 | `--pitch-range` | `1.0` | Scale pitch expressiveness around the mean |

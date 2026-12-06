@@ -451,14 +451,17 @@ class PageTests(Times):
     def setUpClass(cls):
         cls.facts = node(PAGE, str(PUBLIC / "player.js"), str(PUBLIC / "index.html"))
 
-    def test_the_page_opens_with_the_af_heart_voice(self):
-        # The bundled web demo targets the fine-tuned AF_HEART voice (index 0).
-        self.assertEqual(self.facts["voices"], [{"value": "0", "name": "AF_HEART", "checked": True}])
-        self.assertEqual(self.facts["messages"]["asked"]["voice"], 0)    # what an untouched page asks the worker for
+    def test_the_page_opens_with_the_m2_voice(self):
+        # F2 and M2 remain untouched with M2 chosen by default, and AF_HEART is added as the 3rd voice.
+        self.assertEqual(self.facts["voices"], [{"value": "0", "name": "F2", "checked": False},
+                                                {"value": "1", "name": "M2", "checked": True},
+                                                {"value": "2", "name": "AF_HEART", "checked": False}])
+        self.assertEqual(Config().speakers, ("F2", "M2"))
+        self.assertEqual(self.facts["messages"]["asked"]["voice"], 1)    # what an untouched page asks the worker for
 
     def test_a_text_it_cannot_read_gets_the_plain_message(self):
         messages = self.facts["messages"]
-        self.assertEqual(messages["asked"], {"type": "speak", "id": 1, "text": "Some text.", "voice": 0})
+        self.assertEqual(messages["asked"], {"type": "speak", "id": 1, "text": "Some text.", "voice": 1})
         plain = messages["plain"]
         self.assertEqual(plain["status"], ENGLISH_ONLY)                  # as it is: no "Something went wrong"
         self.assertEqual((plain["button"], plain["disabled"], plain["plays"]), ("Speak", False, 0))

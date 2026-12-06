@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tiny-voca — AF_HEART in plain JavaScript</title>
+<title>tiny-voca in plain JavaScript</title>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
   select, button, textarea { font: inherit; padding: .3rem .5rem; max-width: 100%; box-sizing: border-box; }
@@ -9,10 +9,10 @@
   pre { white-space: pre-wrap; background: #8881; padding: .75rem; border-radius: .4rem; font-size: 13px; }
 </style>
 
-<h1>tiny-voca — AF_HEART (Plain JavaScript)</h1>
-<p>4.5M-parameter English TTS fine-tuned on <strong>AF_HEART</strong> (24 kHz), running locally in plain JavaScript with zero libraries.</p>
+<h1>tiny-voca in plain JavaScript</h1>
+<p>Original <strong>F2</strong> and <strong>M2</strong> voices plus the added <strong>AF_HEART</strong> voice, running locally in plain JavaScript with zero libraries.</p>
 <p>
-  <textarea id="typing" rows="4" cols="50">Hello! This is the fine-tuned AF_HEART voice running entirely in your browser in plain JavaScript.</textarea>
+  <textarea id="typing" rows="4" cols="50">The weather is nice today, and I feel very relaxed.</textarea>
 </p>
 <p>
   <select id="voice"></select>
@@ -27,15 +27,18 @@ const query = new URLSearchParams(location.search);
 const { readGGUF, TinyVoca, spent } = await import(query.get("script") || "./tiny-voca.js");
 const { fromGGUF } = await import("./dizione/engine.js");
 const { utterancesOf, limited, wav } = await import("./text.js");
-const url = query.get("file") || "./tiny-voca-af-heart.gguf";
+const customFile = query.get("file");
+const baseUrl = customFile || "./tiny-voca.gguf";
+const EXTRA_VOICES = customFile ? {} : { AF_HEART: "./tiny-voca-af-heart.gguf" };
 const $ = (id) => document.getElementById(id);
 const typing = $("typing");
 const log = (text) => { $("log").textContent = text; };
 const paint = () => new Promise((done) => setTimeout(done, 20));
 
-let voca, phonemizer, ready;
-async function load() {
-  if (voca) return;
+let baseVoca, phonemizer, ready;
+const extraModels = new Map();
+
+async function loadModel(url) {
   log(`Downloading ${url}`);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
@@ -44,13 +47,32 @@ async function load() {
   log("Reading the file…");
   await paint();
   const file = readGGUF(buffer);
-  voca = new TinyVoca(file);
+  return { file, voca: new TinyVoca(file), bytes: buffer.byteLength, downloaded };
+}
+
+async function load() {
+  if (baseVoca) return;
+  const { file, voca, bytes, downloaded } = await loadModel(baseUrl);
+  baseVoca = voca;
   phonemizer = await fromGGUF(file);
-  const preferred = voca.voices.includes("AF_HEART") ? "AF_HEART" : (voca.voices.includes("M2") ? "M2" : voca.voices[0]);
-  $("voice").replaceChildren(...voca.voices.map((name) => new Option(name, name, false, name === preferred)));
+  const allVoices = [...baseVoca.voices, ...Object.keys(EXTRA_VOICES).filter((v) => !baseVoca.voices.includes(v))];
+  const preferred = allVoices.includes("M2") ? "M2" : allVoices[0];
+  $("voice").replaceChildren(...allVoices.map((name) => new Option(name, name, false, name === preferred)));
   window.loaded = { download: downloaded, ready: performance.now() - downloaded };
-  ready = `${(buffer.byteLength / 1e6).toFixed(2)} MB. Ready ${window.loaded.ready.toFixed(0)} ms after the download.`;
+  ready = `${(bytes / 1e6).toFixed(2)} MB. Ready ${window.loaded.ready.toFixed(0)} ms after the download. Voices: ${allVoices.join(", ")}.`;
   log(ready);
+}
+
+async function modelFor(voice) {
+  await load();
+  if (baseVoca.voices.includes(voice)) return baseVoca;
+  if (!extraModels.has(voice)) {
+    const url = EXTRA_VOICES[voice];
+    if (!url) throw new Error(`Unknown voice: ${voice}`);
+    const { voca } = await loadModel(url);
+    extraModels.set(voice, voca);
+  }
+  return extraModels.get(voice);
 }
 
 let context, sources = [], run = 0;
@@ -60,7 +82,8 @@ $("play").onclick = async () => {
   sources.forEach((source) => source.stop());
   sources = [];
   $("save").hidden = true;
-  await load();
+  const voice = $("voice").value || "M2";
+  const voca = await modelFor(voice);
   if (mine !== run) return;
   let utterances;
   try {
@@ -70,7 +93,7 @@ $("play").onclick = async () => {
     return;
   }
   if (!utterances.length) { log(`${ready}\ntiny-voca only reads English for now.`); return; }
-  log(`${ready}\nSpeaking…`);
+  log(`${ready}\nSpeaking (${voice})…`);
   await paint();
   const rate = voca.config.sample_rate, chunks = [], lines = [];
   let next = 0, work = 0;
@@ -78,7 +101,7 @@ $("play").onclick = async () => {
     const started = performance.now();
     let audio;
     try {
-      ({ audio } = voca.synthesize(ids, stress, { voice: $("voice").value, seed }));
+      ({ audio } = voca.synthesize(ids, stress, { voice, seed }));
     } catch (error) {
       log(`${ready}\n${error.message}`);
       return;
@@ -116,8 +139,10 @@ async function measure() {
   for (const name in spent) delete spent[name];
   const lines = [];
   let audioSeconds = 0, workSeconds = 0;
+  const allVoices = [...baseVoca.voices, ...Object.keys(EXTRA_VOICES).filter((v) => !baseVoca.voices.includes(v))];
   for (const [number, { ids, stress }] of sentences.entries()) {
-    for (const voice of voca.voices) {
+    for (const voice of allVoices) {
+      const voca = await modelFor(voice);
       let best = Infinity, audio;
       for (let run = 0; run < 3; run++) {
         const started = performance.now();

@@ -11,6 +11,10 @@ const DATA = ["lexicon.tsv", "align.json", "g2p.json", "g2p.npz", "homographs.js
 importScripts(PYODIDE + "pyodide.js", ORT + "ort.wasm.min.js");
 
 let pyodide, phonemize, session, config;
+const EXTRA_VOICES = {
+  2: { path: "assets/af_heart/model.onnx", label: "Loading AF_HEART", voiceIndex: 0 },
+};
+const extraSessions = new Map();
 
 const status = (text, progress) => postMessage({ type: "status", text, progress });
 
@@ -135,13 +139,25 @@ function fit(sentence) {
   return [...fit(words.slice(0, half).join(" ")), ...fit(words.slice(half).join(" "))];
 }
 
+async function sessionFor(voice) {
+  const extra = EXTRA_VOICES[voice];
+  if (!extra) return { active: session, voiceIndex: voice };
+  if (!extraSessions.has(voice)) {
+    const bytes = await download(extra.path, extra.label);
+    status("Starting AF_HEART");
+    extraSessions.set(voice, await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }));
+  }
+  return { active: extraSessions.get(voice), voiceIndex: extra.voiceIndex };
+}
+
 async function synthesize(phones, voice, speed) {
+  const { active, voiceIndex } = await sessionFor(voice);
   const count = phones.ids.length;
   const integers = (values) => new ort.Tensor("int64", BigInt64Array.from(values.map(BigInt)), [1, count]);
   const scalar = (value) => new ort.Tensor("float32", Float32Array.from([value]), [1]);
-  const output = await session.run({
+  const output = await active.run({
     tokens: integers(phones.ids), stress: integers(phones.stress),
-    voice: new ort.Tensor("int64", BigInt64Array.from([BigInt(voice)]), [1]),
+    voice: new ort.Tensor("int64", BigInt64Array.from([BigInt(voiceIndex)]), [1]),
     speed: scalar(speed), pitch_shift: scalar(0), pitch_range: scalar(1),
   });
   return output.audio.data;
@@ -197,7 +213,8 @@ onmessage = async ({ data }) => {
   try {
     if (data.type === "load") {
       await Promise.all([loadPhonemizer(), loadModel()]);
-      postMessage({ type: "ready", voices: config.voices || (config.model && config.model.speakers) || ["AF_HEART"], sampleRate: config.sample_rate });
+      const baseVoices = config.voices || (config.model && config.model.speakers) || ["F2", "M2"];
+      postMessage({ type: "ready", voices: [...baseVoices, "AF_HEART"], sampleRate: config.sample_rate });
     } else if (data.type === "speak") {
       await speak(data);
     }
