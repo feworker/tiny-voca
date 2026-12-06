@@ -15,7 +15,7 @@ let pyodide, phonemize, session, config;
 const status = (text, progress) => postMessage({ type: "status", text, progress });
 
 // Bump when the files under assets/ change, so browsers fetch them again.
-const VERSION = "2";
+const VERSION = "3";
 
 // Downloaded files are kept in the browser's cache storage: a second visit starts without the network.
 async function download(url, label) {
@@ -125,7 +125,8 @@ function finished(text) {
 function fit(sentence) {
   const result = JSON.parse(phonemize(sentence));
   if (!result) return [];
-  if (result.ids.length <= config.model.max_tokens - 12) return [result];
+  const maxTokens = (config.model && config.model.max_tokens) || config.max_tokens || 512;
+  if (result.ids.length <= maxTokens - 12) return [result];
   const pieces = sentence.split(/(?<=[,;:—])\s+/);
   if (pieces.length > 1) return pieces.flatMap(fit);
   const words = sentence.split(" ");
@@ -196,7 +197,7 @@ onmessage = async ({ data }) => {
   try {
     if (data.type === "load") {
       await Promise.all([loadPhonemizer(), loadModel()]);
-      postMessage({ type: "ready", voices: config.voices, sampleRate: config.sample_rate });
+      postMessage({ type: "ready", voices: config.voices || (config.model && config.model.speakers) || ["AF_HEART"], sampleRate: config.sample_rate });
     } else if (data.type === "speak") {
       await speak(data);
     }
