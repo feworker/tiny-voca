@@ -1,4 +1,74 @@
-# tiny-voca
+# tiny-voca (+ AF_HEART fine-tune)
+
+This repository is a fork of [`n4ze3m/tiny-voca`](https://github.com/n4ze3m/tiny-voca) with:
+
+- **Pre-trained `AF_HEART` English voice** (4.5M parameters, 24 kHz, distilled from Apache-2.0 [`hexgrad/Kokoro-82M`](https://huggingface.co/hexgrad/Kokoro-82M) `af_heart` and fine-tuned locally on Apple Silicon M5 Pro for 12,000 steps in 2.5 hours at zero cloud cost).
+- **Ready-to-use weights & phonemizer bundled in-repo**:
+  - PyTorch checkpoint: [`weights/af_heart/inference.pt`](weights/af_heart/inference.pt) (17 MB)
+  - Optimized ONNX graph: [`weights/af_heart/model.onnx`](weights/af_heart/model.onnx) (21.4 MB, opset 16+, verified against PyTorch, ~265x real-time on 4 CPU threads: 23.8 ms for 6.3s audio) + [`weights/af_heart/model.json`](weights/af_heart/model.json)
+  - Bundled `dizione` English phonemizer data: [`weights/phonemizer/`](weights/phonemizer/) (5.2 MB)
+  - Sample outputs: [`samples/af_heart_sample.wav`](samples/af_heart_sample.wav), [`samples/af_heart_long.wav`](samples/af_heart_long.wav)
+- **Apple Silicon MPS & fine-tuning enhancements**:
+  - `src/tiny_voca/model.py`: offloads float64 `pulse_train` phase accumulation on MPS so full training + GAN runs cleanly on Apple Silicon (`cos=1.000000` match vs CPU).
+  - `src/tiny_voca/train.py`: adds `--init-model` and `--init-voice-index` to fine-tune directly from exported inference checkpoints (e.g. `weights/tiny-voca.pt`) into new speaker layouts.
+  - `src/tiny_voca/infer.py`: supports arbitrary speaker names from checkpoint configs instead of hardcoding `F2`/`M2`.
+  - `src/tiny_voca/annotate.py`: allows 2-split (`train`, `validation`) annotation runs to mark `complete: true`.
+  - Reproducible distillation & fine-tuning scripts: [`configs/af_heart.json`](configs/af_heart.json), [`scripts/build_kokoro_dataset.py`](scripts/build_kokoro_dataset.py), [`scripts/run_af_heart_finetune.sh`](scripts/run_af_heart_finetune.sh).
+
+## Quickstart (`AF_HEART`)
+
+```bash
+git clone https://github.com/feworker/tiny-voca.git
+cd tiny-voca
+pip install -e ".[own]"
+export TINY_VOCA_FRONTEND=own
+export DIZIONE_DATA="$PWD/weights/phonemizer"
+
+python -m tiny_voca.infer \
+  --checkpoint weights/af_heart/inference.pt \
+  --voice AF_HEART \
+  --text "Hello! This is a clean twenty four kilohertz voice sample generated locally." \
+  --output hello_af_heart.wav
+```
+
+### ONNX Runtime (CPU, no PyTorch required at inference)
+
+```python
+import json, os, numpy as np, soundfile as sf, onnxruntime as ort
+os.environ["DIZIONE_DATA"] = "weights/phonemizer"
+import dizione
+
+sess = ort.InferenceSession("weights/af_heart/model.onnx", providers=["CPUExecutionProvider"])
+p = dizione.phonemize("Hello! This is tiny voca running in ONNX Runtime.")
+audio, _ = sess.run(None, {
+    "tokens": np.array([p.ids], dtype=np.int64),
+    "stress": np.array([p.stress], dtype=np.int64),
+    "voice": np.array([0], dtype=np.int64),
+    "speed": np.array([1.0], dtype=np.float32),
+    "pitch_shift": np.array([0.0], dtype=np.float32),
+    "pitch_range": np.array([1.0], dtype=np.float32),
+})
+sf.write("hello_onnx.wav", np.clip(audio[0], -0.99, 0.99), 24000)
+```
+
+### `AF_HEART` Training Summary
+
+- **Teacher data**: 2,498 train + 100 validation utterances (~4.66 hours, 24 kHz studio-clean synthetic audio from `Kokoro-82M` `af_heart`).
+- **Initialization**: Official `tiny-voca.pt` (step 104,737), speaker embeddings seeded from `F2` (`--init-voice-index 0`).
+- **Schedule**: 12,000 steps on Apple M5 Pro (`mps`, `batch_frames=6000`, `lr=1.5e-4`, `gan_start=1000`, `gan_ramp=1000`, `gan_ratio=0.5`, wall time 2h 27m).
+- **Final validation metrics (step 12,000)**:
+  - `val_pred_mel`: `0.3963` (`val_tf_mel`: `0.3863`)
+  - `val_predicted_stft`: `1.0675`
+  - `val_pitch_error`: `1.174` semitones
+  - `val_voicing_accuracy`: `96.70%`
+  - `val_duration_length_error`: `3.55%`
+  - Silence noise floor: `-116 dB`
+
+To reproduce or distill another Kokoro voice, see [`scripts/run_af_heart_finetune.sh`](scripts/run_af_heart_finetune.sh).
+
+---
+
+## Upstream `tiny-voca` Documentation
 
 tiny-voca is a small English text-to-speech model. It has two voices, 4.5M
 parameters, and runs on a CPU or in the browser.

@@ -6,8 +6,11 @@ __pycache__/
 data/
 runs/
 *.pt
+!weights/af_heart/*.pt
 *.onnx
+!weights/af_heart/*.onnx
 *.wav
+!samples/*.wav
 *.flac
 .env
 ops/

@@ -134,6 +134,11 @@ def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
     sin((K+1/2)x) / (2 sin(x/2)) - 1/2; the top harmonic fades in and out so the
     signal stays continuous while the pitch glides. Float64 keeps the phase exact.
     """
+    target_device = f0.device
+    if target_device.type == "mps":
+        f0 = f0.cpu()
+        if phase is not None:
+            phase = phase.cpu()
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -151,7 +156,7 @@ def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
     tiny = denominator.abs() < 1e-7
     core = torch.where(tiny, whole, torch.sin((whole + 0.5) * theta) / torch.where(tiny, torch.ones_like(denominator), denominator) - 0.5)
     wave = core + (harmonics - whole) * torch.cos((whole + 1) * theta)
-    return (wave * torch.sqrt(2.0 / harmonics)).float()
+    return (wave * torch.sqrt(2.0 / harmonics)).float().to(target_device)
 
 
 def filtered(source, response, fft, hop, window):

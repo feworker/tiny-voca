@@ -302,6 +302,8 @@ def main():
     parser.add_argument("--resume", type=Path, help="Continue the same run exactly (same recipe, data and configuration)")
     parser.add_argument("--init-from", type=Path, help="Start a NEW run from another run's checkpoint with a changed recipe: "
                         "weights, step counter and already-trained critics are taken over; the data order starts fresh")
+    parser.add_argument("--init-model", type=Path, help="Fine-tune from an exported inference checkpoint (e.g. weights/tiny-voca.pt)")
+    parser.add_argument("--init-voice-index", type=int, default=0, help="Pretrained speaker index to seed new speaker embeddings from (0=F2, 1=M2)")
     parser.add_argument("--new-data", action="store_true", help="With --init-from: the checkpoint comes from a different annotation "
                         "run or front end (same symbol inventory)")
     parser.add_argument("--stop-file", type=Path, help="Save and exit after a step when this file appears")
@@ -315,8 +317,8 @@ def main():
         parser.error("time cap, learning rate and half life must be positive; teacher_final in [0, 1]")
     if set(args.weights) - set(WEIGHTS) or min(args.gan_ratio, args.feature_matching, args.gan_scale_max) < 0:
         parser.error(f"--weights may only override {sorted(WEIGHTS)}; GAN settings must be non-negative")
-    if args.resume and args.init_from:
-        parser.error("--init-from starts a new run; --resume continues one")
+    if sum(bool(x) for x in (args.resume, args.init_from, args.init_model)) > 1:
+        parser.error("use at most one of --resume, --init-from, --init-model")
 
     # The budget file is re-read while training so a deliberate extension (or cut) takes effect.
     budget = {"deadline": math.inf, "checked": time.time()}
@@ -409,6 +411,25 @@ def main():
         recipe["branched_from"] = {"step": step, "recipe": state["recipe"], "datasets": state["datasets"], "loaded": loaded}
         if args.new_data:
             recipe["branched_from"].update(frontend=state["frontend"], annotation=state["annotation"])
+    elif args.init_model:
+        state = torch.load(args.init_model, map_location=args.device, weights_only=True)
+        if state.get("format_version") != CHECKPOINT_FORMAT or "model" not in state:
+            raise ValueError("--init-model expects an inference checkpoint (format 4 with 'model' weights)")
+        src = state["model"]
+        dst = system.model.state_dict()
+        adapted = []
+        for name, tensor in dst.items():
+            if name in src and src[name].shape == tensor.shape:
+                dst[name] = src[name]
+            elif name in ("voices.weight", "frame_voices.weight") and name in src:
+                seed_row = src[name][args.init_voice_index : args.init_voice_index + 1]
+                dst[name] = seed_row.expand_as(tensor).clone()
+                adapted.append(name)
+            else:
+                raise ValueError(f"--init-model mismatch on {name}: {tuple(src[name].shape) if name in src else None} vs {tuple(tensor.shape)}")
+        system.model.load_state_dict(dst)
+        recipe["branched_from"] = {"init_model": str(args.init_model), "source_step": state.get("step"),
+                                   "init_voice_index": args.init_voice_index, "adapted": adapted}
     if step >= args.steps:
         raise ValueError("checkpoint already reached requested total steps")
     args.output.mkdir(parents=True, exist_ok=True)
